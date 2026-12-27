@@ -24,7 +24,7 @@
 <div class="card"><h2>লগইন</h2><form id="login"><label>Email</label><input id="liEmail" type="email" required><label>Password</label><input id="liPass" type="password" required><button style="width:100%;margin-top:14px">লগইন</button></form><p class="muted" id="authMsg">Supabase কনফিগার করলে আসল অ্যাকাউন্ট চালু হবে।</p><div class="notice">Username থেকে একটি display name তৈরি হবে। আসল নাম দেখানো বাধ্যতামূলক নয়।</div></div>
 </section>
 <section id="app" class="grid hidden">
-<div class="card"><h2>আপনার প্রোফাইল</h2><p id="profileLine" class="muted"></p><div class="toolbar"><button id="findBtn">🎲 Random Chat</button><button class="secondary" id="leaveBtn">Leave Chat</button><button class="secondary" id="logoutBtn">Logout</button></div><p id="matchStatus" class="notice">কথা শুরু করতে Random Chat চাপুন। ম্যাচ পেতে অন্য একজন বিপরীত Gender-এর ব্যবহারকারীকেও লগইন করে অনলাইনে থাকতে হবে।</p><h2 style="margin-top:22px">Active Users</h2><div class="stats"><div class="stat"><b id="allCount">—</b><span class="muted">মোট</span></div><div class="stat"><b id="maleCount">—</b><span class="muted">Male</span></div><div class="stat"><b id="femaleCount">—</b><span class="muted">Female</span></div></div><p class="muted">অনলাইন কাউন্ট কেবল অনুমোদিত ও উপস্থিত ব্যবহারকারীদের দেখাবে।</p><h2>Notice Board</h2><div id="notices" class="notice">এখনো কোনো নোটিশ নেই।</div></div>
+<div class="card"><h2>আপনার প্রোফাইল</h2><p id="profileLine" class="muted"></p><div class="toolbar"><button id="findBtn">🎲 Random Chat</button><button class="secondary" id="leaveBtn">Leave Chat</button><button class="secondary" id="logoutBtn">Logout</button></div><p id="matchStatus" class="notice">কথা শুরু করতে Random Chat চাপুন। ম্যাচ পেতে অন্য একজন বিপরীত Gender-এর ব্যবহারকারীকেও লগইন করে অনলাইনে থাকতে হবে।</p><h2 style="margin-top:22px">আমার সব Chat</h2><div id="chatList" class="notice">Chat লোড হচ্ছে...</div><h2 style="margin-top:22px">Active Users</h2><div class="stats"><div class="stat"><b id="allCount">—</b><span class="muted">মোট</span></div><div class="stat"><b id="maleCount">—</b><span class="muted">Male</span></div><div class="stat"><b id="femaleCount">—</b><span class="muted">Female</span></div></div><p class="muted">অনলাইন কাউন্ট কেবল অনুমোদিত ও উপস্থিত ব্যবহারকারীদের দেখাবে।</p><h2>Notice Board</h2><div id="notices" class="notice">এখনো কোনো নোটিশ নেই।</div></div>
 <div class="card"><div class="row"><h2>Live Chat</h2><span id="chatState" class="muted" style="text-align:right">Not connected</span></div><div id="messages" class="chatbox"><p class="muted">ম্যাচ হলে এখানে কথোপকথন দেখা যাবে।</p></div><div class="chatinput"><input id="messageInput" placeholder="মেসেজ লিখুন..." disabled><button id="sendBtn" disabled>Send</button></div><div class="toolbar"><label class="secondary" style="padding:9px 12px;border-radius:10px;cursor:pointer">📎 ছবি/ভিডিও<input id="mediaInput" type="file" accept="image/*,video/*" hidden disabled></label><label class="secondary" style="padding:9px 12px;border-radius:10px;cursor:pointer">🎙️ Voice<input id="voiceInput" type="file" accept="audio/*" hidden disabled></label><button class="secondary" id="reportBtn">Report</button><button class="danger" id="blockBtn">Block</button></div><p class="muted">মিডিয়া শেয়ারিং চালুর আগে Storage bucket ও access policy সেট করুন।</p></div>
 </section>
 <p class="foot">প্রাইভেসি: Password কখনো এই ওয়েবসাইটের নিজস্ব টেবিলে সংরক্ষণ করবেন না—Supabase Auth ব্যবহার করুন। Public admin signup নেই; Admin role শুধু নিরাপদ server-side পদ্ধতিতে নির্ধারণ করতে হবে। Report/Block, rate limit, moderation এবং account deletion চালু না করে public launch করবেন না।</p>
@@ -38,24 +38,126 @@ const universities=[
 ].sort((a,b)=>a.localeCompare(b));
 const uni=document.getElementById('suUni');uni.innerHTML='<option value="">বিশ্ববিদ্যালয় নির্বাচন করুন</option>'+universities.map(x=>`<option>${x}</option>`).join('');
 uni.addEventListener('change',()=>document.getElementById('otherWrap').classList.toggle('hidden',uni.value!=="Others"));
-let sb=null,user=null,chatId=null,channel=null;
+let sb=null,user=null,chatId=null,channel=null,presenceTimer=null,chatRows=[];
 const $=id=>document.getElementById(id),say=(id,msg)=>$(id).textContent=msg;
 if(SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY!=="YOUR_SUPABASE_ANON_KEY"){sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);say('connection','Supabase ready');}
-else {say('authMsg','প্রথমে HTML ফাইলে Supabase URL ও anon key বসান, তারপর supabase_schema.sql চালান।');}
+else {say('authMsg','প্রথমে HTML ফাইলে Supabase URL ও publishable key বসান।');}
 function setLoggedIn(on){$('auth').classList.toggle('hidden',on);$('app').classList.toggle('hidden',!on)}
-async function loadProfile(){if(!sb||!user)return;let {data,error}=await sb.from('profiles').select('*').eq('id',user.id).single();if(error){say('authMsg',error.message);return}say('profileLine',`${data.display_name} · ${data.gender} · ${data.university} · ${data.age}`);setLoggedIn(true);startPresence();loadNotices();}
-$('signup').onsubmit=async e=>{e.preventDefault();if(!sb)return alert('Supabase কনফিগার করুন।');let age=+$('suAge').value;if(age<18)return alert('এই সেবায় ১৮+ হতে হবে।');let email=$('suEmail').value;let {data,error}=await sb.auth.signUp({email,password:$('suPass').value});if(error)return alert(error.message);let id=data.user?.id;if(!id)return alert('ইমেইল verification সম্পন্ন করে লগইন করুন।');let university=uni.value==='Others'?$('suOther').value:uni.value;let gender=$('suGender').value;let {error:pe}=await sb.from('profiles').insert({id,username:$('suName').value,display_name:$('suName').value,gender,age,university});if(pe)alert('Auth হয়েছে, profile save হয়নি: '+pe.message);else alert('অ্যাকাউন্ট তৈরি হয়েছে। ইমেইল verification লাগতে পারে।');};
-$('login').onsubmit=async e=>{e.preventDefault();if(!sb)return alert('Supabase কনফিগার করুন।');let {data,error}=await sb.auth.signInWithPassword({email:$('liEmail').value,password:$('liPass').value});if(error)return alert(error.message);user=data.user;loadProfile();};
-$('logoutBtn').onclick=async()=>{if(sb&&user)await setPresence(false);if(presenceTimer)clearInterval(presenceTimer);if(sb)await sb.auth.signOut();user=null;chatId=null;setLoggedIn(false)};
-$('findBtn').onclick=async()=>{if(!sb)return; say('matchStatus','ম্যাচ খোঁজা হচ্ছে…');let {data,error}=await sb.rpc('find_random_match');if(error){say('matchStatus','Matching backend সেটআপ হয়নি: '+error.message);return}if(!data||!data.chat_id){say('matchStatus','এখন কোনো উপযুক্ত Active user পাওয়া যায়নি। অপেক্ষা করুন।');return}chatId=data.chat_id;say('matchStatus','ম্যাচ পাওয়া গেছে! নিরাপদে কথা বলুন।');$('messageInput').disabled=false;$('sendBtn').disabled=false;$('mediaInput').disabled=false;$('voiceInput').disabled=false;say('chatState','Connected');subscribeChat();};
-$('leaveBtn').onclick=async()=>{if(!sb||!chatId)return;await sb.rpc('leave_chat',{p_chat_id:chatId});chatId=null;if(channel)await sb.removeChannel(channel);$('messageInput').disabled=true;$('sendBtn').disabled=true;$('mediaInput').disabled=true;$('voiceInput').disabled=true;say('chatState','Left chat');say('matchStatus','আপনি চ্যাট ছেড়েছেন।');};
-async function subscribeChat(){let {data}=await sb.from('messages').select('*').eq('chat_id',chatId).order('created_at');$('messages').innerHTML='';(data||[]).forEach(renderMessage);channel=sb.channel('chat-'+chatId).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'chat_id=eq.'+chatId},p=>renderMessage(p.new)).subscribe();}
-function renderMessage(m){let d=document.createElement('div');d.className='bubble '+(m.sender_id===user.id?'mine':'');d.textContent=m.body||'[মিডিয়া]';let s=document.createElement('small');s.textContent=new Date(m.created_at).toLocaleTimeString();d.appendChild(s);$('messages').appendChild(d);$('messages').scrollTop=$('messages').scrollHeight;}
-$('sendBtn').onclick=async()=>{let body=$('messageInput').value.trim();if(!body||!chatId)return;let {error}=await sb.from('messages').insert({chat_id:chatId,sender_id:user.id,body});if(error)alert(error.message);else $('messageInput').value='';};
+async function setPresence(online){
+ if(!sb||!user)return;
+ const {error}=await sb.from('profiles').update({is_online:online,last_seen:new Date().toISOString()}).eq('id',user.id);
+ if(error) console.warn('Presence update:',error.message);
+}
+function startPresence(){
+ if(presenceTimer)clearInterval(presenceTimer);
+ setPresence(true);
+ presenceTimer=setInterval(()=>setPresence(true),20000);
+}
+async function loadProfile(){
+ if(!sb||!user)return;
+ let {data,error}=await sb.from('profiles').select('*').eq('id',user.id).single();
+ if(error){say('authMsg',error.message);return}
+ say('profileLine',`${data.display_name} · ${data.gender} · ${data.university} · ${data.age}`);
+ setLoggedIn(true);startPresence();loadNotices();loadChatHistory();loadActiveCounts();
+}
+$('signup').onsubmit=async e=>{
+ e.preventDefault();if(!sb)return alert('Supabase কনফিগার করুন।');
+ let age=+$('suAge').value;if(age<18)return alert('এই সেবায় ১৮+ হতে হবে।');
+ let {data,error}=await sb.auth.signUp({email:$('suEmail').value,password:$('suPass').value});
+ if(error)return alert(error.message);
+ let id=data.user?.id;if(!id)return alert('ইমেইল verification সম্পন্ন করে লগইন করুন।');
+ let university=uni.value==='Others'?$('suOther').value:uni.value;
+ let {error:pe}=await sb.from('profiles').insert({id,username:$('suName').value,display_name:$('suName').value,gender:$('suGender').value,age,university});
+ if(pe)alert('Auth হয়েছে, profile save হয়নি: '+pe.message);else alert('অ্যাকাউন্ট তৈরি হয়েছে। ইমেইল verification লাগতে পারে।');
+};
+$('login').onsubmit=async e=>{
+ e.preventDefault();if(!sb)return alert('Supabase কনফিগার করুন।');
+ let {data,error}=await sb.auth.signInWithPassword({email:$('liEmail').value,password:$('liPass').value});
+ if(error)return alert(error.message);user=data.user;await loadProfile();
+};
+$('logoutBtn').onclick=async()=>{
+ if(sb&&user)await setPresence(false);
+ if(presenceTimer)clearInterval(presenceTimer);
+ if(channel)await sb.removeChannel(channel);
+ if(sb)await sb.auth.signOut();
+ user=null;chatId=null;channel=null;setLoggedIn(false);
+};
+async function loadActiveCounts(){
+ if(!sb)return;
+ const {data,error}=await sb.from('profiles').select('gender').eq('is_online',true);
+ if(error){console.warn(error.message);return}
+ const rows=data||[];
+ $('allCount').textContent=rows.length;
+ $('maleCount').textContent=rows.filter(x=>x.gender==='male').length;
+ $('femaleCount').textContent=rows.filter(x=>x.gender==='female').length;
+}
+async function loadChatHistory(){
+ if(!sb||!user)return;
+ const {data,error}=await sb.from('chats').select('id,male_id,female_id,status,created_at,ended_at').or(`male_id.eq.${user.id},female_id.eq.${user.id}`).order('created_at',{ascending:false});
+ if(error){$('chatList').textContent='Chat history লোড হয়নি: '+error.message;return}
+ chatRows=data||[];
+ if(!chatRows.length){$('chatList').textContent='এখনো কোনো Chat নেই। Random Chat চাপুন।';return}
+ $('chatList').innerHTML='';
+ for(const c of chatRows){
+   const otherId=c.male_id===user.id?c.female_id:c.male_id;
+   const {data:p}=await sb.from('profiles').select('username,display_name').eq('id',otherId).maybeSingle();
+   const item=document.createElement('div');item.style.cssText='display:flex;gap:8px;align-items:center;justify-content:space-between;margin:7px 0;padding:8px;background:#0e172b;border-radius:10px';
+   const info=document.createElement('span');info.textContent=(p?.display_name||p?.username||'Bondhu')+' · '+(c.status==='active'?'চলমান':'শেষ হয়েছে');
+   const open=document.createElement('button');open.className='secondary';open.textContent='খুলুন';open.onclick=()=>openChat(c.id);
+   item.append(info,open);$('chatList').appendChild(item);
+ }
+}
+async function openChat(id){
+ if(channel){await sb.removeChannel(channel);channel=null;}
+ chatId=id;
+ const {data:chat,error:ce}=await sb.from('chats').select('status').eq('id',id).single();
+ if(ce){alert(ce.message);return}
+ $('messageInput').disabled=chat.status!=='active';
+ $('sendBtn').disabled=chat.status!=='active';
+ $('mediaInput').disabled=chat.status!=='active';
+ $('voiceInput').disabled=chat.status!=='active';
+ say('chatState',chat.status==='active'?'Connected':'পুরোনো Chat (শুধু দেখা যাবে)');
+ say('matchStatus',chat.status==='active'?'এই কথোপকথন চলমান। Leave না করা পর্যন্ত থাকবে।':'এই Chat শেষ হয়েছে। পুরোনো মেসেজ দেখা যাবে।');
+ await subscribeChat();
+}
+$('findBtn').onclick=async()=>{
+ if(!sb||!user)return;
+ say('matchStatus','নতুন Partner খোঁজা হচ্ছে…');
+ const {data,error}=await sb.rpc('find_random_match');
+ if(error){say('matchStatus','Matching সমস্যা: '+error.message);return}
+ const match=Array.isArray(data)?data[0]:data;
+ if(!match?.chat_id){say('matchStatus','এখন উপযুক্ত Active user পাওয়া যায়নি। অন্যজন অনলাইনে এলে আবার চেষ্টা করুন।');return}
+ await loadChatHistory();await openChat(match.chat_id);
+};
+$('leaveBtn').onclick=async()=>{
+ if(!sb||!chatId)return;
+ const {error}=await sb.rpc('leave_chat',{p_chat_id:chatId});
+ if(error){alert(error.message);return}
+ if(channel){await sb.removeChannel(channel);channel=null;}
+ $('messageInput').disabled=true;$('sendBtn').disabled=true;$('mediaInput').disabled=true;$('voiceInput').disabled=true;
+ say('chatState','Chat শেষ হয়েছে');say('matchStatus','আপনি এই Chat ছেড়েছেন। পুরোনো মেসেজ History-তে থাকবে।');
+ await loadChatHistory();
+};
+async function subscribeChat(){
+ const {data,error}=await sb.from('messages').select('*').eq('chat_id',chatId).order('created_at',{ascending:true});
+ if(error){alert('মেসেজ লোড হয়নি: '+error.message);return}
+ $('messages').innerHTML='';(data||[]).forEach(renderMessage);
+ channel=sb.channel('chat-'+chatId+'-'+user.id)
+ .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'chat_id=eq.'+chatId},p=>renderMessage(p.new))
+ .subscribe();
+}
+function renderMessage(m){
+ if(m.sender_id!==user.id && $('messages').querySelector('[data-message-id="'+m.id+'"]'))return;
+ let d=document.createElement('div');d.className='bubble '+(m.sender_id===user.id?'mine':'');d.dataset.messageId=m.id;
+ d.textContent=m.body||'[মিডিয়া]';let s=document.createElement('small');s.textContent=new Date(m.created_at).toLocaleString();d.appendChild(s);
+ $('messages').appendChild(d);$('messages').scrollTop=$('messages').scrollHeight;
+}
 $('messageInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('sendBtn').click()});
-async function uploadFile(file){if(!chatId||!file)return;let path=`${chatId}/${user.id}/${crypto.randomUUID()}-${file.name}`;let {error}=await sb.storage.from('chat-media').upload(path,file);if(error)return alert(error.message);let {data}=sb.storage.from('chat-media').getPublicUrl(path);let {error:me}=await sb.from('messages').insert({chat_id:chatId,sender_id:user.id,body:'',media_url:data.publicUrl,media_type:file.type});if(me)alert(me.message);}
+async function uploadFile(file){if(!chatId||!file||$('messageInput').disabled)return;let path=`${chatId}/${user.id}/${crypto.randomUUID()}-${file.name}`;let {error}=await sb.storage.from('chat-media').upload(path,file);if(error)return alert(error.message);let {data}=sb.storage.from('chat-media').getPublicUrl(path);let {error:me}=await sb.from('messages').insert({chat_id:chatId,sender_id:user.id,body:'',media_url:data.publicUrl,media_type:file.type});if(me)alert(me.message);}
 $('mediaInput').onchange=e=>uploadFile(e.target.files[0]);$('voiceInput').onchange=e=>uploadFile(e.target.files[0]);
 $('reportBtn').onclick=()=>alert('Report feature চালু করতে reports table ও moderation workflow যোগ করুন।');$('blockBtn').onclick=()=>alert('Block feature চালু করতে blocks table ও matching exclusion যোগ করুন।');
 async function loadNotices(){let {data}=await sb.from('notices').select('body,created_at').eq('published',true).order('created_at',{ascending:false}).limit(5);$('notices').textContent=data?.map(n=>n.body).join(' • ')||'এখনো কোনো নোটিশ নেই।';}
 if(sb)sb.auth.getSession().then(({data})=>{if(data.session){user=data.session.user;loadProfile()}});
+window.addEventListener('beforeunload',()=>{if(presenceTimer)clearInterval(presenceTimer);});
+setInterval(()=>{if(user){loadActiveCounts();loadChatHistory();}},15000);
 </script></body></html>
