@@ -1,163 +1,141 @@
-<!doctype html>
-<html lang="bn">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bondhu — Student Random Chat</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<style>
-:root{--bg:#0b1020;--panel:#141c31;--panel2:#1b2741;--line:#2a3857;--txt:#edf3ff;--muted:#9eacc7;--a:#8b7cff;--b:#20c9a6}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#1a2750,#0b1020 55%);color:var(--txt);font:15px system-ui,"Noto Sans Bengali",sans-serif;min-height:100vh}
-.wrap{max-width:1100px;margin:auto;padding:22px}.brand{display:flex;align-items:center;gap:12px;margin-bottom:22px}.logo{width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,var(--a),var(--b));display:grid;place-items:center;font-size:23px}.brand h1{font-size:22px;margin:0}.brand small{color:var(--muted)}
-.grid{display:grid;grid-template-columns: minmax(280px,380px) 1fr;gap:18px}.card{background:#141c31ed;border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 18px 50px #0004}.hidden{display:none!important}h2{margin:0 0 14px;font-size:19px}label{display:block;color:#c5d1e9;font-size:13px;margin:12px 0 6px}input,select,textarea{width:100%;background:#0d1528;border:1px solid var(--line);border-radius:11px;padding:12px;color:var(--txt);outline:none}input:focus,select:focus,textarea:focus{border-color:var(--a)}button{border:0;border-radius:12px;padding:12px 16px;background:linear-gradient(100deg,var(--a),#5d9cff);color:white;font-weight:700;cursor:pointer}button.secondary{background:#263451;border:1px solid var(--line)}button.danger{background:#a43d57}.row{display:flex;gap:9px;align-items:center}.row>*{flex:1}.muted{color:var(--muted);font-size:13px}.notice{padding:12px;background:#182943;border:1px solid #2d4968;border-radius:12px;margin:12px 0;color:#cce8ff}.status{display:inline-flex;align-items:center;gap:7px;color:#75e6c4;font-size:13px}.dot{width:8px;height:8px;border-radius:50%;background:#28d7a3}.chatbox{height:410px;overflow:auto;background:#0c1426;border:1px solid var(--line);border-radius:14px;padding:14px}.bubble{max-width:78%;padding:10px 13px;border-radius:14px;margin:8px 0;background:#202e4b;overflow-wrap:anywhere}.mine{margin-left:auto;background:#5149a4}.bubble small{display:block;color:#c1cbe0;font-size:10px;margin-top:4px}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.toolbar button{padding:9px 12px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}.stat{background:#0e172b;border:1px solid var(--line);padding:12px;border-radius:12px;text-align:center}.stat b{display:block;font-size:21px}.chatinput{display:flex;gap:8px;margin-top:10px}.chatinput input{flex:1}.foot{margin-top:20px;color:var(--muted);font-size:12px;line-height:1.6}
-@media(max-width:760px){.grid{grid-template-columns:1fr}.wrap{padding:12px}.chatbox{height:350px}.stats{grid-template-columns:repeat(3,1fr)}}
-</style></head>
-<body><main class="wrap">
-<header class="brand"><div class="logo">♡</div><div><h1>Bondhu</h1><small>বাংলাদেশের ১৮+ বিশ্ববিদ্যালয় শিক্ষার্থীদের জন্য</small></div><span style="margin-left:auto" class="status"><i class="dot"></i><span id="connection">ডেমো মোড</span></span></header>
-<div class="notice">নিরাপদে পরিচিত হোন। এই সেবাটি ১৮ বছর বা তার বেশি বয়সীদের জন্য। ব্যক্তিগত তথ্য, পাসওয়ার্ড বা আর্থিক তথ্য চ্যাটে শেয়ার করবেন না।</div>
-<section id="auth" class="grid">
-<div class="card"><h2>নতুন অ্যাকাউন্ট</h2><form id="signup">
-<label>Username</label><input id="suName" required minlength="3" maxlength="24" placeholder="আপনার ইউজারনেম">
-<div class="row"><div><label>Gender</label><select id="suGender" required><option value="">নির্বাচন করুন</option><option value="male">Male</option><option value="female">Female</option></select></div><div><label>Age</label><input id="suAge" type="number" min="18" max="99" required placeholder="১৮+"></div></div>
-<label>University</label><select id="suUni" required></select><div id="otherWrap" class="hidden"><label>বিশ্ববিদ্যালয়ের নাম লিখুন</label><input id="suOther" maxlength="100"></div>
-<label>Email</label><input id="suEmail" type="email" required placeholder="name@example.com"><label>Password</label><input id="suPass" type="password" minlength="8" required placeholder="কমপক্ষে ৮ অক্ষর">
-<label class="muted"><input type="checkbox" id="terms" required style="width:auto"> আমি ১৮+ এবং Community Rules মেনে চলব।</label><button style="width:100%;margin-top:12px">অ্যাকাউন্ট তৈরি করুন</button></form></div>
-<div class="card"><h2>লগইন</h2><form id="login"><label>Email</label><input id="liEmail" type="email" required><label>Password</label><input id="liPass" type="password" required><button style="width:100%;margin-top:14px">লগইন</button></form><p class="muted" id="authMsg">Supabase কনফিগার করলে আসল অ্যাকাউন্ট চালু হবে।</p><div class="notice">Username থেকে একটি display name তৈরি হবে। আসল নাম দেখানো বাধ্যতামূলক নয়।</div></div>
-</section>
-<section id="app" class="grid hidden">
-<div class="card"><h2>আপনার প্রোফাইল</h2><p id="profileLine" class="muted"></p><div class="toolbar"><button id="findBtn">🎲 Random Chat</button><button class="secondary" id="leaveBtn">Leave Chat</button><button class="secondary" id="logoutBtn">Logout</button></div><p id="matchStatus" class="notice">কথা শুরু করতে Random Chat চাপুন। ম্যাচ পেতে অন্য একজন বিপরীত Gender-এর ব্যবহারকারীকেও লগইন করে অনলাইনে থাকতে হবে।</p><h2 style="margin-top:22px">আমার সব Chat</h2><div id="chatList" class="notice">Chat লোড হচ্ছে...</div><h2 style="margin-top:22px">Active Users</h2><div class="stats"><div class="stat"><b id="allCount">—</b><span class="muted">মোট</span></div><div class="stat"><b id="maleCount">—</b><span class="muted">Male</span></div><div class="stat"><b id="femaleCount">—</b><span class="muted">Female</span></div></div><p class="muted">অনলাইন কাউন্ট কেবল অনুমোদিত ও উপস্থিত ব্যবহারকারীদের দেখাবে।</p><h2>Notice Board</h2><div id="notices" class="notice">এখনো কোনো নোটিশ নেই।</div></div>
-<div class="card"><div class="row"><h2>Live Chat</h2><span id="chatState" class="muted" style="text-align:right">Not connected</span></div><div id="messages" class="chatbox"><p class="muted">ম্যাচ হলে এখানে কথোপকথন দেখা যাবে।</p></div><div class="chatinput"><input id="messageInput" placeholder="মেসেজ লিখুন..." disabled><button id="sendBtn" disabled>Send</button></div><div class="toolbar"><label class="secondary" style="padding:9px 12px;border-radius:10px;cursor:pointer">📎 ছবি/ভিডিও<input id="mediaInput" type="file" accept="image/*,video/*" hidden disabled></label><label class="secondary" style="padding:9px 12px;border-radius:10px;cursor:pointer">🎙️ Voice<input id="voiceInput" type="file" accept="audio/*" hidden disabled></label><button class="secondary" id="reportBtn">Report</button><button class="danger" id="blockBtn">Block</button></div><p class="muted">মিডিয়া শেয়ারিং চালুর আগে Storage bucket ও access policy সেট করুন।</p></div>
-</section>
-<p class="foot">প্রাইভেসি: Password কখনো এই ওয়েবসাইটের নিজস্ব টেবিলে সংরক্ষণ করবেন না—Supabase Auth ব্যবহার করুন। Public admin signup নেই; Admin role শুধু নিরাপদ server-side পদ্ধতিতে নির্ধারণ করতে হবে। Report/Block, rate limit, moderation এবং account deletion চালু না করে public launch করবেন না।</p>
-</main>
-<script>
-const SUPABASE_URL="https://pswxkuyevskmjrhaeyay.supabase.co";
-const SUPABASE_ANON_KEY="sb_publishable_DJ2T-2WYyzMJf7yB4z0ufQ_EvOrzH-7";
-const universities=[
-"Atish Dipankar University of Science & Technology","Ahsanullah University of Science and Technology","American International University-Bangladesh","Anwer Khan Modern University","ASA University Bangladesh","Asian University of Bangladesh","Bangladesh University","Bangladesh University of Business & Technology","BRAC University","Daffodil International University","Dhaka International University","East West University","Independent University, Bangladesh","North South University","Southeast University","Stamford University Bangladesh","United International University","Uttara University","World University of Bangladesh",
-"Bangladesh Agricultural University","Bangladesh University of Engineering and Technology","University of Dhaka","University of Rajshahi","Jahangirnagar University","University of Chittagong","Khulna University","Shahjalal University of Science and Technology","National University","Bangladesh Open University","Jagannath University","Comilla University","Noakhali Science and Technology University","Pabna University of Science and Technology","Begum Rokeya University","University of Barishal","Bangladesh University of Professionals","Mawlana Bhashani Science and Technology University","Hajee Mohammad Danesh Science and Technology University","Sher-e-Bangla Agricultural University","Chittagong University of Engineering & Technology","Rajshahi University of Engineering & Technology","Khulna University of Engineering & Technology","Dhaka University of Engineering & Technology","Sylhet Agricultural University","Jessore University of Science & Technology","Patuakhali Science and Technology University","Islamic University, Bangladesh","Bangladesh University of Textiles","Rangamati Science and Technology University","Bangladesh Maritime University","Rabindra University, Bangladesh","Gazipur Agricultural University","Kishoreganj University","Netrokona University","Chandpur Science and Technology University","Sunamganj Science and Technology University","Naogaon University","Meherpur University","Thakurgaon University","Dhaka Central University","City University","Gono Bishwabidyalay","Green University of Bangladesh","Eastern University","Prime University","Northern University Bangladesh","University of Asia Pacific","University of Liberal Arts Bangladesh","Manarat International University","Presidency University","University of Information Technology & Sciences","Primeasia University","Royal University of Dhaka","State University of Bangladesh","Sonargaon University","Canadian University of Bangladesh","Notre Dame University Bangladesh","University of Scholars","Port City International University","Feni University","German University Bangladesh","Global University Bangladesh","BGC Trust University Bangladesh","Leading University","Metropolitan University","Sylhet International University","Premier University","East Delta University","Chittagong Independent University","University of South Asia","Bangladesh University of Health Sciences","BGMEA University of Fashion & Technology","Tagore University of Creative Arts","Aviation and Aerospace University, Bangladesh","Bangladesh Medical University","Chittagong Medical University","Rajshahi Medical University","Sylhet Medical University","Khulna Medical University","Others"
-].sort((a,b)=>a.localeCompare(b));
-const uni=document.getElementById('suUni');uni.innerHTML='<option value="">বিশ্ববিদ্যালয় নির্বাচন করুন</option>'+universities.map(x=>`<option>${x}</option>`).join('');
-uni.addEventListener('change',()=>document.getElementById('otherWrap').classList.toggle('hidden',uni.value!=="Others"));
-let sb=null,user=null,chatId=null,channel=null,presenceTimer=null,chatRows=[];
-const $=id=>document.getElementById(id),say=(id,msg)=>$(id).textContent=msg;
-if(SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY!=="YOUR_SUPABASE_ANON_KEY"){sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);say('connection','Supabase ready');}
-else {say('authMsg','প্রথমে HTML ফাইলে Supabase URL ও publishable key বসান।');}
-function setLoggedIn(on){$('auth').classList.toggle('hidden',on);$('app').classList.toggle('hidden',!on)}
-async function setPresence(online){
- if(!sb||!user)return;
- const {error}=await sb.from('profiles').update({is_online:online,last_seen:new Date().toISOString()}).eq('id',user.id);
- if(error) console.warn('Presence update:',error.message);
-}
-function startPresence(){
- if(presenceTimer)clearInterval(presenceTimer);
- setPresence(true);
- presenceTimer=setInterval(()=>setPresence(true),20000);
-}
-async function loadProfile(){
- if(!sb||!user)return;
- let {data,error}=await sb.from('profiles').select('*').eq('id',user.id).single();
- if(error){say('authMsg',error.message);return}
- say('profileLine',`${data.display_name} · ${data.gender} · ${data.university} · ${data.age}`);
- setLoggedIn(true);startPresence();loadNotices();loadChatHistory();loadActiveCounts();
-}
-$('signup').onsubmit=async e=>{
- e.preventDefault();if(!sb)return alert('Supabase কনফিগার করুন।');
- let age=+$('suAge').value;if(age<18)return alert('এই সেবায় ১৮+ হতে হবে।');
- let {data,error}=await sb.auth.signUp({email:$('suEmail').value,password:$('suPass').value});
- if(error)return alert(error.message);
- let id=data.user?.id;if(!id)return alert('ইমেইল verification সম্পন্ন করে লগইন করুন।');
- let university=uni.value==='Others'?$('suOther').value:uni.value;
- let {error:pe}=await sb.from('profiles').insert({id,username:$('suName').value,display_name:$('suName').value,gender:$('suGender').value,age,university});
- if(pe)alert('Auth হয়েছে, profile save হয়নি: '+pe.message);else alert('অ্যাকাউন্ট তৈরি হয়েছে। ইমেইল verification লাগতে পারে।');
-};
-$('login').onsubmit=async e=>{
- e.preventDefault();if(!sb)return alert('Supabase কনফিগার করুন।');
- let {data,error}=await sb.auth.signInWithPassword({email:$('liEmail').value,password:$('liPass').value});
- if(error)return alert(error.message);user=data.user;await loadProfile();
-};
-$('logoutBtn').onclick=async()=>{
- if(sb&&user)await setPresence(false);
- if(presenceTimer)clearInterval(presenceTimer);
- if(channel)await sb.removeChannel(channel);
- if(sb)await sb.auth.signOut();
- user=null;chatId=null;channel=null;setLoggedIn(false);
-};
-async function loadActiveCounts(){
- if(!sb)return;
- const {data,error}=await sb.from('profiles').select('gender').eq('is_online',true);
- if(error){console.warn(error.message);return}
- const rows=data||[];
- $('allCount').textContent=rows.length;
- $('maleCount').textContent=rows.filter(x=>x.gender==='male').length;
- $('femaleCount').textContent=rows.filter(x=>x.gender==='female').length;
-}
-async function loadChatHistory(){
- if(!sb||!user)return;
- const {data,error}=await sb.from('chats').select('id,male_id,female_id,status,created_at,ended_at').or(`male_id.eq.${user.id},female_id.eq.${user.id}`).order('created_at',{ascending:false});
- if(error){$('chatList').textContent='Chat history লোড হয়নি: '+error.message;return}
- chatRows=data||[];
- if(!chatRows.length){$('chatList').textContent='এখনো কোনো Chat নেই। Random Chat চাপুন।';return}
- $('chatList').innerHTML='';
- for(const c of chatRows){
-   const otherId=c.male_id===user.id?c.female_id:c.male_id;
-   const {data:p}=await sb.from('profiles').select('username,display_name').eq('id',otherId).maybeSingle();
-   const item=document.createElement('div');item.style.cssText='display:flex;gap:8px;align-items:center;justify-content:space-between;margin:7px 0;padding:8px;background:#0e172b;border-radius:10px';
-   const info=document.createElement('span');info.textContent=(p?.display_name||p?.username||'Bondhu')+' · '+(c.status==='active'?'চলমান':'শেষ হয়েছে');
-   const open=document.createElement('button');open.className='secondary';open.textContent='খুলুন';open.onclick=()=>openChat(c.id);
-   item.append(info,open);$('chatList').appendChild(item);
- }
-}
-async function openChat(id){
- if(channel){await sb.removeChannel(channel);channel=null;}
- chatId=id;
- const {data:chat,error:ce}=await sb.from('chats').select('status').eq('id',id).single();
- if(ce){alert(ce.message);return}
- $('messageInput').disabled=chat.status!=='active';
- $('sendBtn').disabled=chat.status!=='active';
- $('mediaInput').disabled=chat.status!=='active';
- $('voiceInput').disabled=chat.status!=='active';
- say('chatState',chat.status==='active'?'Connected':'পুরোনো Chat (শুধু দেখা যাবে)');
- say('matchStatus',chat.status==='active'?'এই কথোপকথন চলমান। Leave না করা পর্যন্ত থাকবে।':'এই Chat শেষ হয়েছে। পুরোনো মেসেজ দেখা যাবে।');
- await subscribeChat();
-}
-$('findBtn').onclick=async()=>{
- if(!sb||!user)return;
- say('matchStatus','নতুন Partner খোঁজা হচ্ছে…');
- const {data,error}=await sb.rpc('find_random_match');
- if(error){say('matchStatus','Matching সমস্যা: '+error.message);return}
- const match=Array.isArray(data)?data[0]:data;
- if(!match?.chat_id){say('matchStatus','এখন উপযুক্ত Active user পাওয়া যায়নি। অন্যজন অনলাইনে এলে আবার চেষ্টা করুন।');return}
- await loadChatHistory();await openChat(match.chat_id);
-};
-$('leaveBtn').onclick=async()=>{
- if(!sb||!chatId)return;
- const {error}=await sb.rpc('leave_chat',{p_chat_id:chatId});
- if(error){alert(error.message);return}
- if(channel){await sb.removeChannel(channel);channel=null;}
- $('messageInput').disabled=true;$('sendBtn').disabled=true;$('mediaInput').disabled=true;$('voiceInput').disabled=true;
- say('chatState','Chat শেষ হয়েছে');say('matchStatus','আপনি এই Chat ছেড়েছেন। পুরোনো মেসেজ History-তে থাকবে।');
- await loadChatHistory();
-};
-async function subscribeChat(){
- const {data,error}=await sb.from('messages').select('*').eq('chat_id',chatId).order('created_at',{ascending:true});
- if(error){alert('মেসেজ লোড হয়নি: '+error.message);return}
- $('messages').innerHTML='';(data||[]).forEach(renderMessage);
- channel=sb.channel('chat-'+chatId+'-'+user.id)
- .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'chat_id=eq.'+chatId},p=>renderMessage(p.new))
- .subscribe();
-}
-function renderMessage(m){
- if(m.sender_id!==user.id && $('messages').querySelector('[data-message-id="'+m.id+'"]'))return;
- let d=document.createElement('div');d.className='bubble '+(m.sender_id===user.id?'mine':'');d.dataset.messageId=m.id;
- d.textContent=m.body||'[মিডিয়া]';let s=document.createElement('small');s.textContent=new Date(m.created_at).toLocaleString();d.appendChild(s);
- $('messages').appendChild(d);$('messages').scrollTop=$('messages').scrollHeight;
-}
-$('messageInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('sendBtn').click()});
-async function uploadFile(file){if(!chatId||!file||$('messageInput').disabled)return;let path=`${chatId}/${user.id}/${crypto.randomUUID()}-${file.name}`;let {error}=await sb.storage.from('chat-media').upload(path,file);if(error)return alert(error.message);let {data}=sb.storage.from('chat-media').getPublicUrl(path);let {error:me}=await sb.from('messages').insert({chat_id:chatId,sender_id:user.id,body:'',media_url:data.publicUrl,media_type:file.type});if(me)alert(me.message);}
-$('mediaInput').onchange=e=>uploadFile(e.target.files[0]);$('voiceInput').onchange=e=>uploadFile(e.target.files[0]);
-$('reportBtn').onclick=()=>alert('Report feature চালু করতে reports table ও moderation workflow যোগ করুন।');$('blockBtn').onclick=()=>alert('Block feature চালু করতে blocks table ও matching exclusion যোগ করুন।');
-async function loadNotices(){let {data}=await sb.from('notices').select('body,created_at').eq('published',true).order('created_at',{ascending:false}).limit(5);$('notices').textContent=data?.map(n=>n.body).join(' • ')||'এখনো কোনো নোটিশ নেই।';}
-if(sb)sb.auth.getSession().then(({data})=>{if(data.session){user=data.session.user;loadProfile()}});
-window.addEventListener('beforeunload',()=>{if(presenceTimer)clearInterval(presenceTimer);});
-setInterval(()=>{if(user){loadActiveCounts();loadChatHistory();}},15000);
-</script></body></html>
+-- Bondhu: two-sided consent chat requests
+-- Run this in Supabase SQL Editor after the existing Bondhu schema.
+
+create table if not exists public.chat_requests (
+  id uuid primary key default gen_random_uuid(),
+  requester_id uuid not null references auth.users(id) on delete cascade,
+  target_id uuid not null references auth.users(id) on delete cascade,
+  status text not null default 'pending'
+    check (status in ('pending','accepted','rejected','cancelled')),
+  chat_id uuid references public.chats(id) on delete set null,
+  created_at timestamptz not null default now(),
+  responded_at timestamptz,
+  check (requester_id <> target_id)
+);
+
+create index if not exists chat_requests_target_pending_idx
+  on public.chat_requests(target_id, status, created_at desc);
+create index if not exists chat_requests_requester_idx
+  on public.chat_requests(requester_id, created_at desc);
+
+alter table public.chat_requests enable row level security;
+
+drop policy if exists "chat requests read own" on public.chat_requests;
+create policy "chat requests read own"
+on public.chat_requests for select to authenticated
+using (auth.uid() = requester_id or auth.uid() = target_id);
+
+create or replace function public.send_random_chat_request()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_me uuid := auth.uid();
+  v_gender text;
+  v_target uuid;
+  v_request uuid;
+begin
+  if v_me is null then raise exception 'লগইন করুন'; end if;
+
+  select gender into v_gender from public.profiles where id = v_me;
+  if v_gender not in ('male','female') then
+    raise exception 'প্রোফাইলে Gender ঠিক নেই';
+  end if;
+
+  if exists (
+    select 1 from public.chat_requests
+    where requester_id = v_me and status = 'pending'
+  ) then
+    return jsonb_build_object('message','আপনার আগের Request এখনো অপেক্ষায় আছে।');
+  end if;
+
+  select p.id into v_target
+  from public.profiles p
+  where p.id <> v_me
+    and p.gender = case when v_gender = 'male' then 'female' else 'male' end
+    and p.is_online = true
+    and p.last_seen > now() - interval '60 seconds'
+    and not exists (
+      select 1 from public.chat_requests r
+      where r.requester_id = p.id and r.target_id = v_me and r.status = 'pending'
+    )
+  order by random()
+  limit 1;
+
+  if v_target is null then
+    return jsonb_build_object('message','এখন উপযুক্ত কেউ অনলাইনে নেই। পরে আবার চেষ্টা করুন।');
+  end if;
+
+  insert into public.chat_requests(requester_id,target_id)
+  values(v_me,v_target) returning id into v_request;
+
+  return jsonb_build_object('request_id',v_request);
+end;
+$$;
+
+create or replace function public.respond_chat_request(
+  p_request_id uuid,
+  p_accept boolean
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_req public.chat_requests%rowtype;
+  v_male uuid;
+  v_female uuid;
+  v_chat uuid;
+begin
+  if auth.uid() is null then raise exception 'লগইন করুন'; end if;
+
+  select * into v_req
+  from public.chat_requests
+  where id = p_request_id and target_id = auth.uid()
+  for update;
+
+  if not found then raise exception 'Request পাওয়া যায়নি'; end if;
+  if v_req.status <> 'pending' then
+    if v_req.status = 'accepted' and v_req.chat_id is not null then
+      return jsonb_build_object('chat_id',v_req.chat_id);
+    end if;
+    raise exception 'এই Request আর Pending নেই';
+  end if;
+
+  if not p_accept then
+    update public.chat_requests
+      set status='rejected', responded_at=now()
+      where id=p_request_id;
+    return jsonb_build_object('status','rejected');
+  end if;
+
+  select id into v_male from public.profiles
+    where id in (v_req.requester_id,v_req.target_id) and gender='male' limit 1;
+  select id into v_female from public.profiles
+    where id in (v_req.requester_id,v_req.target_id) and gender='female' limit 1;
+
+  if v_male is null or v_female is null then
+    raise exception 'দুইজনের Gender profile যাচাই করা যায়নি';
+  end if;
+
+  insert into public.chats(male_id,female_id,status,created_at)
+  values(v_male,v_female,'active',now())
+  returning id into v_chat;
+
+  update public.chat_requests
+    set status='accepted', chat_id=v_chat, responded_at=now()
+    where id=p_request_id;
+
+  return jsonb_build_object('status','accepted','chat_id',v_chat);
+end;
+$$;
+
+revoke all on function public.send_random_chat_request() from public;
+revoke all on function public.respond_chat_request(uuid,boolean) from public;
+grant execute on function public.send_random_chat_request() to authenticated;
+grant execute on function public.respond_chat_request(uuid,boolean) to authenticated;
+
+grant select on public.chat_requests to authenticated;
