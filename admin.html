@@ -4,159 +4,460 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bondhu Admin Portal</title>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
-body{margin:0;background:#0b1020;color:#edf3ff;font-family:Arial,sans-serif;padding:20px}
+*{box-sizing:border-box}
+body{
+ margin:0;
+ padding:20px;
+ background:#0b1020;
+ color:#edf3ff;
+ font-family:Arial,sans-serif;
+}
 main{max-width:1100px;margin:auto}
-.card{background:#141c31;padding:20px;border-radius:14px;margin:15px 0}
-input,button,textarea{padding:11px;border-radius:8px;border:1px solid #354363;margin:5px}
-input,textarea{background:#0b1020;color:white}
-button{background:#7568ef;color:white;cursor:pointer}
+h1{color:#a99cff}
+.card{
+ background:#141c31;
+ padding:20px;
+ border-radius:14px;
+ margin:15px 0;
+ overflow-x:auto;
+}
+input,textarea{
+ width:100%;
+ max-width:450px;
+ padding:12px;
+ border-radius:8px;
+ border:1px solid #354363;
+ margin:7px 0;
+ background:#0b1020;
+ color:white;
+}
+button{
+ padding:11px 17px;
+ border:0;
+ border-radius:8px;
+ background:#7568ef;
+ color:white;
+ cursor:pointer;
+ margin:5px;
+}
+button:hover{background:#6254d8}
 table{width:100%;border-collapse:collapse}
-td,th{padding:10px;border-bottom:1px solid #354363;text-align:left}
+td,th{
+ padding:10px;
+ border-bottom:1px solid #354363;
+ text-align:left;
+}
 small{color:#aab8d0}
 .hidden{display:none}
+.error{color:#ff7777}
+.success{color:#70e6a1}
 </style>
 </head>
+
 <body>
 <main>
+
 <h1>♡ Bondhu Admin Portal</h1>
 <p>Website Management Dashboard</p>
 
-<section id="login" class="card">
+<section id="loginPanel" class="card">
 <h2>Admin Login</h2>
-<input id="email" type="email" placeholder="Admin Email"><br>
-<input id="password" type="password" placeholder="Password"><br>
-<button onclick="login()">Login</button>
-<p id="msg"></p>
+
+<input id="adminEmail" type="email" placeholder="Admin Email">
+<br>
+<input id="adminPassword" type="password" placeholder="Password">
+<br>
+
+<button id="loginButton" onclick="loginAdmin()">Login</button>
+
+<p id="loginMessage"></p>
 </section>
 
-<section id="dashboard" class="hidden">
+<section id="dashboardPanel" class="hidden">
+
 <div class="card">
 <h2>Dashboard</h2>
-<p id="stats">Loading...</p>
-<button onclick="loadAll()">Refresh Data</button>
-<button onclick="logout()">Logout</button>
+<p id="dashboardStats">Loading...</p>
+
+<button onclick="loadAllData()">Refresh Data</button>
+<button onclick="logoutAdmin()">Logout</button>
 </div>
 
 <div class="card">
 <h2>All Users</h2>
-<div id="users">Loading...</div>
+<div id="usersContainer">Loading...</div>
 </div>
 
 <div class="card">
 <h2>All Chats</h2>
-<div id="chats">Loading...</div>
+<div id="chatsContainer">Loading...</div>
 </div>
 
 <div class="card">
 <h2>Reports</h2>
-<div id="reports">Loading...</div>
+<div id="reportsContainer">Loading...</div>
 </div>
 
 <div class="card">
 <h2>Website Settings</h2>
-<input id="settingKey" placeholder="Setting Key">
-<textarea id="settingValue" placeholder="Setting Value"></textarea><br>
+
+<input id="settingKeyInput" placeholder="Setting Key">
+
+<textarea id="settingValueInput" placeholder="Setting Value"></textarea>
+<br>
+
 <button onclick="saveSetting()">Save Setting</button>
-<div id="settings"></div>
+
+<div id="settingsContainer"></div>
 </div>
+
 </section>
 </main>
 
 <script>
-const URL="https://pswxkuyevskmjrhaeyay.supabase.co";
-const KEY="sb_publishable_DJ2T-2WYyzMJf7yB4z0ufQ_EvOrzH-7";
-const db=window.supabase.createClient(URL,KEY);
+/* SUPABASE CONFIGURATION */
 
-async function login(){
- const {data,error}=await db.auth.signInWithPassword({
-  email:document.getElementById('email').value,
-  password:document.getElementById('password').value
- });
- if(error){msg.textContent=error.message;return;}
- const {data:admin,error:ae}=await db.rpc('is_bondhu_admin');
- if(ae||admin!==true){
-  await db.auth.signOut();
-  msg.textContent="আপনার Admin অনুমতি নেই।";
+const SUPABASE_URL = "https://pswxkuyevskmjrhaeyay.supabase.co";
+
+const SUPABASE_KEY = "sb_publishable_DJ2T-2WYyzMJf7yB4z0ufQ_EvOrzH-7";
+
+const supabaseClient = window.supabase.createClient(
+ SUPABASE_URL,
+ SUPABASE_KEY
+);
+
+
+/* HTML ELEMENTS */
+
+const loginPanel = document.getElementById("loginPanel");
+const dashboardPanel = document.getElementById("dashboardPanel");
+
+const loginMessage = document.getElementById("loginMessage");
+const loginButton = document.getElementById("loginButton");
+
+const usersContainer = document.getElementById("usersContainer");
+const chatsContainer = document.getElementById("chatsContainer");
+const reportsContainer = document.getElementById("reportsContainer");
+const settingsContainer = document.getElementById("settingsContainer");
+const dashboardStats = document.getElementById("dashboardStats");
+
+
+/* LOGIN */
+
+window.loginAdmin = async function(){
+
+ const email = document.getElementById("adminEmail").value.trim();
+ const password = document.getElementById("adminPassword").value;
+
+ if(!email || !password){
+  loginMessage.textContent = "Email এবং Password দিন।";
+  loginMessage.className = "error";
   return;
  }
- document.getElementById('login').classList.add('hidden');
- document.getElementById('dashboard').classList.remove('hidden');
- loadAll();
-}
 
-async function loadAll(){
+ loginButton.disabled = true;
+ loginMessage.textContent = "Logging in...";
+ loginMessage.className = "";
+
+ try{
+
+  const {data,error} = await supabaseClient.auth.signInWithPassword({
+   email:email,
+   password:password
+  });
+
+  if(error) throw error;
+
+  const {data:admin,error:adminError} =
+   await supabaseClient.rpc("is_bondhu_admin");
+
+  if(adminError) throw adminError;
+
+  if(admin !== true){
+   await supabaseClient.auth.signOut();
+   throw new Error("আপনার Admin অনুমতি নেই।");
+  }
+
+  loginPanel.classList.add("hidden");
+  dashboardPanel.classList.remove("hidden");
+
+  await loadAllData();
+
+ }catch(error){
+
+  loginMessage.textContent = error.message;
+  loginMessage.className = "error";
+
+ }finally{
+
+  loginButton.disabled = false;
+
+ }
+
+};
+
+
+/* LOAD ALL DATA */
+
+window.loadAllData = async function(){
+
+ dashboardStats.textContent = "Loading dashboard...";
+
  await loadUsers();
  await loadChats();
  await loadReports();
  await loadSettings();
-}
 
-async function loadUsers(){
- const {data,error}=await db.from('profiles').select('*').order('created_at',{ascending:false});
- if(error){users.textContent=error.message;return;}
- users.innerHTML='<table><tr><th>Name</th><th>University</th><th>Status</th><th>Action</th></tr>'+
- (data||[]).map(u=>`<tr>
- <td>${safe(u.display_name)}</td>
- <td>${safe(u.university)}</td>
- <td>${u.is_suspended?'Suspended':'Active'}</td>
- <td><button onclick="suspendUser('${u.id}',${!u.is_suspended})">${u.is_suspended?'Unsuspend':'Suspend'}</button></td>
- </tr>`).join('')+'</table>';
- stats.textContent='Total Users: '+(data||[]).length;
-}
+};
 
-async function suspendUser(id,value){
- const {error}=await db.from('profiles').update({
-  is_suspended:value,
-  suspended_at:value?new Date().toISOString():null
- }).eq('id',id);
- if(error)alert(error.message);
- else loadUsers();
-}
 
-async function loadChats(){
- const {data,error}=await db.from('chats').select('*').order('created_at',{ascending:false}).limit(100);
- if(error){chats.textContent=error.message;return;}
- chats.innerHTML='<table><tr><th>Chat ID</th><th>Status</th><th>Created</th></tr>'+
- (data||[]).map(c=>`<tr><td>${safe(c.id)}</td><td>${safe(c.status)}</td><td>${safe(c.created_at)}</td></tr>`).join('')+'</table>';
-}
+/* LOAD USERS */
 
-async function loadReports(){
- const {data,error}=await db.from('reports').select('*').limit(100);
- if(error){reports.textContent=error.message;return;}
- reports.innerHTML=(data||[]).length
- ?'<pre>'+safe(JSON.stringify(data,null,2))+'</pre>'
- :'No reports found.';
-}
+window.loadUsers = async function(){
 
-async function loadSettings(){
- const {data,error}=await db.from('bondhu_settings').select('*');
- if(error){settings.textContent=error.message;return;}
- settings.innerHTML=(data||[]).map(s=>`<p>${safe(s.setting_key)}: ${safe(s.setting_value)}</p>`).join('');
-}
+ usersContainer.textContent = "Loading users...";
 
-async function saveSetting(){
- const key=settingKey.value.trim();
- const value=settingValue.value;
- if(!key)return alert('Setting Key দিন');
- const {error}=await db.from('bondhu_settings').upsert({
-  setting_key:key,setting_value:value,updated_at:new Date().toISOString()
+ const {data,error} = await supabaseClient
+  .from("profiles")
+  .select("*")
+  .order("created_at",{ascending:false});
+
+ if(error){
+  usersContainer.textContent = error.message;
+  return;
+ }
+
+ const userList = data || [];
+
+ dashboardStats.textContent =
+  "Total Users: " + userList.length;
+
+ let html = `
+ <table>
+ <tr>
+ <th>Name</th>
+ <th>University</th>
+ <th>Status</th>
+ <th>Action</th>
+ </tr>
+ `;
+
+ userList.forEach(user=>{
+
+  const suspended = user.is_suspended === true;
+
+  html += `
+  <tr>
+   <td>${safe(user.display_name)}</td>
+   <td>${safe(user.university)}</td>
+   <td>${suspended ? "Suspended" : "Active"}</td>
+   <td>
+    <button onclick="suspendUser('${safe(user.id)}',${!suspended})">
+     ${suspended ? "Unsuspend" : "Suspend"}
+    </button>
+   </td>
+  </tr>
+  `;
+
  });
- if(error)alert(error.message);
- else{alert('Setting saved');loadSettings();}
-}
 
-async function logout(){
- await db.auth.signOut();
+ html += "</table>";
+
+ usersContainer.innerHTML = html;
+
+};
+
+
+/* SUSPEND / UNSUSPEND USER */
+
+window.suspendUser = async function(id,value){
+
+ if(!confirm(value ? "এই User Suspend করবেন?" : "এই User Unsuspend করবেন?")){
+  return;
+ }
+
+ const {error} = await supabaseClient
+  .from("profiles")
+  .update({
+   is_suspended:value,
+   suspended_at:value ? new Date().toISOString() : null
+  })
+  .eq("id",id);
+
+ if(error){
+  alert(error.message);
+  return;
+ }
+
+ alert("User status updated.");
+ await loadUsers();
+
+};
+
+
+/* LOAD CHATS */
+
+window.loadChats = async function(){
+
+ chatsContainer.textContent = "Loading chats...";
+
+ const {data,error} = await supabaseClient
+  .from("chats")
+  .select("*")
+  .order("created_at",{ascending:false})
+  .limit(100);
+
+ if(error){
+  chatsContainer.textContent = error.message;
+  return;
+ }
+
+ const chatList = data || [];
+
+ let html = `
+ <table>
+ <tr>
+ <th>Chat ID</th>
+ <th>Status</th>
+ <th>Created</th>
+ </tr>
+ `;
+
+ chatList.forEach(chat=>{
+
+  html += `
+  <tr>
+   <td>${safe(chat.id)}</td>
+   <td>${safe(chat.status)}</td>
+   <td>${safe(chat.created_at)}</td>
+  </tr>
+  `;
+
+ });
+
+ html += "</table>";
+
+ chatsContainer.innerHTML = html;
+
+};
+
+
+/* LOAD REPORTS */
+
+window.loadReports = async function(){
+
+ reportsContainer.textContent = "Loading reports...";
+
+ const {data,error} = await supabaseClient
+  .from("reports")
+  .select("*")
+  .limit(100);
+
+ if(error){
+  reportsContainer.textContent = error.message;
+  return;
+ }
+
+ const reportList = data || [];
+
+ if(reportList.length === 0){
+  reportsContainer.textContent = "No reports found.";
+  return;
+ }
+
+ reportsContainer.innerHTML =
+  "<pre>" + safe(JSON.stringify(reportList,null,2)) + "</pre>";
+
+};
+
+
+/* LOAD SETTINGS */
+
+window.loadSettings = async function(){
+
+ settingsContainer.textContent = "Loading settings...";
+
+ const {data,error} = await supabaseClient
+  .from("bondhu_settings")
+  .select("*");
+
+ if(error){
+  settingsContainer.textContent = error.message;
+  return;
+ }
+
+ const settingList = data || [];
+
+ settingsContainer.innerHTML = settingList.map(setting=>`
+  <p>
+   <b>${safe(setting.setting_key)}</b>:
+   ${safe(setting.setting_value)}
+  </p>
+ `).join("");
+
+};
+
+
+/* SAVE SETTING */
+
+window.saveSetting = async function(){
+
+ const key = document.getElementById("settingKeyInput").value.trim();
+
+ const value = document.getElementById("settingValueInput").value;
+
+ if(!key){
+  alert("Setting Key দিন।");
+  return;
+ }
+
+ const {error} = await supabaseClient
+  .from("bondhu_settings")
+  .upsert({
+   setting_key:key,
+   setting_value:value,
+   updated_at:new Date().toISOString()
+  });
+
+ if(error){
+  alert(error.message);
+  return;
+ }
+
+ alert("Setting saved successfully!");
+
+ await loadSettings();
+
+};
+
+
+/* LOGOUT */
+
+window.logoutAdmin = async function(){
+
+ await supabaseClient.auth.signOut();
+
  location.reload();
+
+};
+
+
+/* SAFE HTML */
+
+function safe(value){
+
+ const element = document.createElement("div");
+
+ element.textContent = value ?? "";
+
+ return element.innerHTML;
+
 }
 
-function safe(v){
- const d=document.createElement('div');
- d.textContent=v??'';
- return d.innerHTML;
-}
 </script>
 </body>
 </html>
